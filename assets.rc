@@ -1,0 +1,8 @@
+#include "assets.h"
+IDI_APP   ICON "assets\\app.ico"
+RES_LOGO  10   "assets\\logo.png"
+#ifdef MENU
+RES_ICONS 10   "assets\\icons.ttf"
+111       10   "models\\pudge_sheet.png"
+112       10   "models\\sf_sheet.png"
+#endif

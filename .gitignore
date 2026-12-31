@@ -1,0 +1,18 @@
+out/
+tmp_shots/
+*.obj
+*.lib
+*.exp
+*.pdb
+*.res
+
+*.blend1
+
+# Local only
+assets/
+figurine_opara/
+PROMPT_FOR_CLAUDE.md
+__pycache__/
+blender/pudge.stl.blend
+blender/sf.blend
+blender/sf4.stl
