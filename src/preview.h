@@ -17,11 +17,12 @@ static void Triangles(const std::vector<PV>& v, float x, float y, float w, float
         // Shared edges belong to one triangle only (top-left rule), otherwise seams show through.
         auto first = [](const PV* p, const PV* q) { float dx = q->x - p->x, dy = q->y - p->y; return dy < 0 || (dy == 0 && dx > 0); };
         bool ta = first(b, c), tb = first(c, a), tc = first(a, b);
-        float inv = 1 / area, dudx = 0, dudy = 0;
+        float inv = 1 / area, dudx = 0, dudy = 0, texu = 0, texv = 0;
         if (a->mode > 1.5f) {
             float ax = (b->y - c->y) * inv, bx = (c->y - a->y) * inv, qx = (a->y - b->y) * inv, ay = (c->x - b->x) * inv, by = (a->x - c->x) * inv, qy = (b->x - a->x) * inv;
             float ux = a->u * ax + b->u * bx + c->u * qx, uy = a->u * ay + b->u * by + c->u * qy, vx = a->v * ax + b->v * bx + c->v * qx, vy = a->v * ay + b->v * by + c->v * qy;
             dudx = sqrtf(ux * ux + vx * vx); dudy = sqrtf(uy * uy + vy * vy);
+            texu = sqrtf(ux * ux + uy * uy); texv = sqrtf(vx * vx + vy * vy);
         }
         for (int py = y0; py < y1; py++) for (int px_ = x0; px_ < x1; px_++) {
             float fx = px_ + 0.5f, fy = py + 0.5f;
@@ -33,7 +34,7 @@ static void Triangles(const std::vector<PV>& v, float x, float y, float w, float
             auto mix = [&](int s) { return (a->c >> s & 255) * wa + (b->c >> s & 255) * wb + (c->c >> s & 255) * wc; };
             float al = mix(24), tr = 1, tg = 1, tb = 1;
             if (a->mode > 3.5f) {
-                int high = m.high ? m.high : m.size; float px1 = (dudx > dudy ? dudx : dudy) * m.size; int lv = 0;
+                int high = m.high ? m.high : m.size; float px1 = (std::max)(texu * m.size, texv * high); int lv = 0;
                 while (px1 > 1.4f && lv < 4) { px1 /= 2; lv++; }
                 int n = m.size >> lv, nh = high >> lv; float tu = (a->u * wa + b->u * wb + c->u * wc) * n - 0.5f, tv = (a->v * wa + b->v * wb + c->v * wc) * nh - 0.5f;
                 int ix = (int)floorf(tu), iy = (int)floorf(tv); float qx = tu - ix, qy = tv - iy;

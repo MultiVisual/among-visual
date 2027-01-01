@@ -11,7 +11,7 @@ static const int kArray = 0x20;   // the first element of a managed array
 static struct {
     Class *object, *filter, *render, *mesh, *material, *texture, *vec3, *vec2, *color, *number;
     Method *newObject, *add, *layer, *active, *transform, *transformOf, *parent, *setPos, *getPos, *setScale, *getScale, *setMesh, *setMaterial;
-    Method *newMesh, *index32, *clear, *verts, *uvs, *colors, *tris, *bounds, *dynamic, *newMaterial, *mainTexture, *newTexture, *loadRaw, *apply, *filterMode, *wrapMode, *hide, *destroy, *findShader;
+    Method *newMesh, *index32, *clear, *verts, *uvs, *colors, *tris, *bounds, *dynamic, *layerOf, *objectOf, *order, *setOrder, *sorting, *setSorting, *newMaterial, *mainTexture, *newTexture, *loadRaw, *apply, *filterMode, *wrapMode, *hide, *destroy, *findShader;
 } M;
 static bool g_ok;
 
@@ -27,6 +27,10 @@ bool WorldSymbols() {
     M.newObject = FindMethod(M.object, "GameObject", ".ctor", { "System.String" });
     M.add = FindMethod(M.object, "GameObject", "AddComponent", { "System.Type" });
     M.layer = FindMethod(M.object, "GameObject", "set_layer", { "System.Int32" });
+    M.layerOf = FindMethod(M.object, "GameObject", "get_layer");
+    M.objectOf = FindMethod(FindClass(E, "Component"), "Component", "get_gameObject");
+    M.order = FindMethod(M.render, "Renderer", "get_sortingOrder"); M.setOrder = FindMethod(M.render, "Renderer", "set_sortingOrder", { "System.Int32" });
+    M.sorting = FindMethod(M.render, "Renderer", "get_sortingLayerID"); M.setSorting = FindMethod(M.render, "Renderer", "set_sortingLayerID", { "System.Int32" });
     M.active = FindMethod(M.object, "GameObject", "SetActive", { "System.Boolean" });
     M.transform = FindMethod(M.object, "GameObject", "get_transform");
     M.transformOf = FindMethod(FindClass(E, "Component"), "Component", "get_transform");
@@ -74,7 +78,7 @@ static Obj* New(Class* k) { return il2cpp_object_new(k); }
 static void Hide(Obj* o) { int f = 61; Call(M.hide, o, &f); }   // HideAndDontSave: scene changes and memory clean-ups leave it alone, we destroy it ourselves
 
 static Held g_atlas, g_snow, g_paint, g_snowPaint;
-static Held Texture(const TileSet& p, bool repeat, int levels) {
+static Held Texture(const TileSet& p, bool repeat, int levels, float bias = 0) {   // bias below zero: larger copies are used for longer, the picture is crisper
     Obj* t = New(M.texture); int n = p.size, high = p.high ? p.high : n, rgba = 4; bool mips = true;
     Held held = Hold(t);
     Call(M.newTexture, t, &n, &high, &rgba, &mips);
@@ -89,7 +93,9 @@ static Held Texture(const TileSet& p, bool repeat, int levels) {
     void* data = raw.data(); int bytes = (int)raw.size() * 4; bool no = false; int smooth = 2, wrap = repeat ? 0 : 1;
     Call(M.loadRaw, t, &data, &bytes);
     Call(M.apply, t, &no);
-    Call(M.filterMode, t, &smooth); Call(M.wrapMode, t, &wrap);
+    Call(M.filterMode, t, &smooth); Call(M.wrapMode, t, &wrap); 
+    static auto sharp = (void (*)(Obj*, float))il2cpp_resolve_icall("UnityEngine.Texture::set_mipMapBias");   // the managed half was cut out of the game
+    if (bias && sharp) sharp(t, bias);
     Hide(t);
     return held;
 }
@@ -137,7 +143,7 @@ static bool Pool(int n) {
 
 struct Sheet {
     Held go, mesh; Obj* tr = nullptr; bool on = false, filled = false;
-    bool Make(int layer, Obj* paint, Obj* parent) {
+    bool Make(int layer, Obj* paint, Obj* parent, Obj* like = nullptr) {   // like: a renderer whose place in the drawing order is taken over
         if (!Alive(go.o)) {
             if (go.h) il2cpp_gchandle_free(go.h);
             Obj* o = New(M.object); go = Hold(o);
@@ -153,6 +159,7 @@ struct Sheet {
             if (!Alive(o) || !Alive(filter) || !Alive(render) || !Alive(mesh.o) || !Alive(tr)) return false;
             Call(M.setMesh, filter, mesh.o); Call(M.setMaterial, render, paint);
             Call(M.layer, o, &layer);
+            if (like) { int a = Unbox<int>(Invoke(M.sorting, like), 0), b = Unbox<int>(Invoke(M.order, like), 0); Call(M.setSorting, render, &a); Call(M.setOrder, render, &b); }
             if (parent) { bool keep = false; Call(M.parent, tr, parent, &keep); } else Hide(o);   // a child leaves together with its owner
             on = true; filled = false;
         }
@@ -202,20 +209,46 @@ static Sheet g_trails;
 // ---- Skins ----
 static struct { int kind = 0; bool bad = false; Held sheet, paint; } g_skin;   // only the chosen one is kept in video memory
 static std::map<void*, SkinState> g_acting;      // the address is only a name here. Kept while somebody sits in a vent
-static std::vector<void*> g_skinned;
+static std::vector<void*> g_skinned, g_rested;
+struct Stage { Sheet sheet; double began = 0, used = 0; float x = 0, feet = 0, h = 0; };
+static std::map<void*, Stage> g_stage;           // the cutscenes, by the body that rests
 static bool SkinShop(int kind) {
     if (g_skin.kind == kind && (g_skin.bad || (Alive(g_skin.sheet.o) && Alive(g_skin.paint.o)))) return !g_skin.bad;
     for (auto& d : g_dress) d.second.skin.Free();
+    for (auto& d : g_stage) d.second.sheet.Free();
     Drop(g_skin.paint); Drop(g_skin.sheet); g_skin.kind = kind; g_skin.bad = false;
     if (!kind) return false;
-    const TileSet& pic = SkinSheet(kind);
-    if (pic.size) g_skin.sheet = Texture(pic, false, (int)pic.level.size());
+    auto pic = SkinSheet(kind);
+    if (pic->size) g_skin.sheet = Texture(*pic, false, (int)pic->level.size(), -0.6f);
     if (g_skin.sheet.o) g_skin.paint = Paint(g_skin.sheet.o);
     g_skin.bad = !Alive(g_skin.paint.o);
     if (g_skin.bad) Log("world: skin %d could not be made", kind);
     return !g_skin.bad;
 }
 const std::vector<void*>& WorldSkinned() { return g_skinned; }
+const std::vector<void*>& WorldRested() { return g_rested; }
+
+// The skin becomes a child of the body it replaces, so it flies, turns, grows and disappears together with it.
+static void Acts(const WorldTick& t, int skin, float size) {
+    if (t.acts && !t.acts->empty() && SkinShop(skin)) for (const Act& a : *t.acts) {
+        Obj *owner = Invoke(M.transformOf, a.body), *go = Invoke(M.objectOf, a.body);
+        if (!Alive(owner) || !Alive(go) || a.h <= 0) continue;
+        Stage& s = g_stage[a.body];
+        if (!s.used || t.now - s.used > 0.5) { s.began = t.now; s.x = a.x; s.feet = a.feet; s.h = a.h; }   // the game changes the pictures of a kill while it runs, ours keeps its place
+        if (a.clip != cDeath) { s.x = a.x; s.feet = a.feet; s.h = a.h; }
+        s.used = t.now;
+        if (!s.sheet.Make(Unbox<int>(Invoke(M.layerOf, go), 8), g_skin.paint.o, owner, a.body)) continue;
+        double sec = a.still ? 99 : t.now - s.began;
+        Seen p; p.h = s.h; p.x = s.x; p.gy = -(s.feet + s.h / 2); p.dir = a.left ? -1.f : 1.f; p.alpha = a.alpha;
+        static std::vector<PV> tri; tri.clear();
+        SkinShape(tri, sec < a.delay ? SkinPlay(cIdle, sec) : SkinPlay(a.clip, sec - a.delay), p, size);
+        g_pts.clear();
+        for (const PV& q : tri) g_pts.push_back({ q.x, -q.y, q.u, q.v, q.c });
+        s.sheet.Fill(g_pts, s.h * 3); s.sheet.Show(true);
+        for (Obj* o : a.parts) g_rested.push_back(o);
+    }
+    for (auto i = g_stage.begin(); i != g_stage.end();) if (i->second.used == t.now) ++i; else { i->second.sheet.Free(); i = g_stage.erase(i); }
+}
 
 static void Dresses(const WorldTick& t, int skin, Scene& out) {
     std::vector<PV> tri, trail;
@@ -244,7 +277,7 @@ static void Dresses(const WorldTick& t, int skin, Scene& out) {
             d.skin.Fill(g_pts, 3);
             Call(M.setScale, d.skin.tr, &own);
             d.skin.At({ a.p.ax, a.p.ay, (a.p.zNear + a.p.zFar) / 2 });
-            SkinFit(a.p, skin, out.view.ppu);
+            SkinFit(a.p, out.view.ppu);
             g_skinned.push_back(a.p.who); drawn = true;
         }
         d.skin.Show(drawn);
@@ -431,10 +464,11 @@ static void Snow(const WorldTick& t, const VisualSettings& v, const Scene& out) 
 }
 
 void WorldFrame(const WorldTick& t, const VisualSettings& v, Scene& out) {
-    out.solid = false; g_skinned.clear();
+    out.solid = false; g_skinned.clear(); g_rested.clear();
     if (!g_ok) return;
     if (!Shop()) { static bool told; if (!told) { told = true; Log("world: textures or materials could not be made, the overlay draws the wardrobe"); } g_ok = false; WorldClear(); return; }
     out.solid = true;
+    Acts(t, v.skin, v.scale / 100.f);
     if (out.view.ppu < 1) return;
     static Obj* place; if (place != t.place) { place = t.place; g_acting.clear(); }
     Dresses(t, v.skin, out);
@@ -442,6 +476,8 @@ void WorldFrame(const WorldTick& t, const VisualSettings& v, Scene& out) {
 }
 void WorldClear() {
     for (auto& d : g_dress) { d.second.back.Free(); d.second.front.Free(); d.second.skin.Free(); }
+    for (auto& d : g_stage) d.second.sheet.Free();
+    g_stage.clear(); g_rested.clear();
     g_dress.clear(); g_trails.Free(); SnowOff(); g_acting.clear(); g_skinned.clear();
     Drop(g_skin.paint); Drop(g_skin.sheet); g_skin.kind = 0;
     Drop(g_paint); Drop(g_snowPaint); Drop(g_atlas); Drop(g_snow);

@@ -173,7 +173,7 @@ out\test.exe live
 | `cosmetics.cpp`, `solid.h`, `texture.cpp`, `paint.h` | 3D-моделі та матеріали: прикраси, сліди, улюбленці, салюти |
 | `overlay.cpp`, `overlay.hlsl`, `filter.hlsl` | Перехоплення Present, погода, HUD, корекція кольору |
 | `menu.cpp`, `preview.h`, `canvas.h`, `widgets.h`, `theme.h`, `measure.h` | Меню та дизайн-система MultiVisual |
-| `skin.cpp` | Скіни Pudge і SF: вибір анімації та кадру |
+| `skin.cpp` | Сім скінів персонажа: вибір анімації та кадру |
 | `test.cpp` | Тести та скріншоти |
 
 Інші папки: `models/` містить спрайти скінів, `blender/` — легкі моделі та скрипт для їх рендеру, `shared/` — палітри й карту іконок, `docs/` — скріншоти та опис дизайну.

@@ -29,7 +29,7 @@ struct VisualSettings {
     int ring = 0;
     int pet = 4;            // 0 none, 1 firefly, 2 snowflake, 3 mini crown, 4 star, 5 heart, 6 ghost orb, 7 cook, 8 spider, 9 shade
     int scale = 100;        // 70..130 %
-    int skin = 0;           // 0 none, 1 Pudge, 2 SF: the whole character, seen only on this computer
+    int skin = 0;           // 0 none, 1 Pudge, 2 SF, 3 Terrorblade, 4 Marci, 5 Agnes Tachyon, 6 Lady Nagant, 7 Broodmother: the whole character, seen only on this computer
     int raise = 20;         // 0..40, 20 = no vertical shift (local fine tuning)
     Tint tint[kParts];
     wchar_t tag[16] = {};
@@ -115,11 +115,12 @@ struct Seen {              // a player the game itself is drawing right now
     void* who = nullptr; void* body = nullptr;
     float ax = 0, ay = 0, zNear = 0, zFar = 0;
     bool ghost = false;
-    void* parts[5] = {};   // the game's own pictures of this character: body, hat, visor, clothes
+    void* parts[16] = {};  // the game's own pictures of this character: body, hat, visor, clothes, the hand that pets, the camera of a spirit guide
     bool venting = false;  // the game plays the "into the vent" animation
+    bool climbing = false; // on a ladder
+    bool landing = false;  // the arrival in the lobby
     float killTimer = -1;  // the local player only
-    // A skin is taller than the game's character and holds its head elsewhere
-    bool skinned = false; float headX = 0, headY = 0, headK = 1;   // in body heights, X towards the face, Y down; K: size of the head
+    bool skinned = false;  // a skin is drawn instead of the game's character
 };
 
 struct WorldView {         // world to screen: px = sx + (wx - camX) * ppu, py = sy - (wy - camY) * ppu

@@ -402,10 +402,17 @@ static void Ribbons(const Pen& p, const LookTint& t, float yaw, float run, doubl
     }
 }
 
-void WearBack(std::vector<PV>& out, const WearState& s, const Look& l, const Seen& p, double now) {
+// A skin is a whole outfit: what is worn on the body rests under it, the pet and the effects stay. The settings are not touched, so it all returns with the character.
+static Look Worn(Look l, const Seen& p) {
+    if (p.skinned) { l.hat = l.back = 0; l.flags &= ~(1 | 4); }   // halo and visor
+    return l;
+}
+
+void WearBack(std::vector<PV>& out, const WearState& s, const Look& own, const Seen& p, double now) {
+    const Look l = Worn(own, p);
     float ph = (float)fmod(now, 600.0), k = l.scale / 100.f, run = Sat(s.speed / 2.5f);
     Pen n = PenFor(out, s, l, p);
-    n.behind = !p.skinned;   // a skin has another outline and simply covers the wings
+    n.behind = !p.skinned;   // a skin has another outline and simply covers the glow
     if (l.flags & 2) {
         const LookTint& t = l.tint[kAura];
         float b = 0.5f + 0.5f * sinf(ph * 1.8f);
@@ -534,10 +541,11 @@ static void HaloRing(const Pen& p, const Look& l, float k, float ceiling, double
     }
 }
 
-void WearFront(std::vector<PV>& out, const WearState& s, const Look& l, const Seen& p, const WorldView& w, double now) {
+void WearFront(std::vector<PV>& out, const WearState& s, const Look& own, const Seen& p, const WorldView& w, double now) {
+    const Look l = Worn(own, p);
     float ph = (float)fmod(now, 600.0), k = l.scale / 100.f, run = Sat(s.speed / 2.5f);
     Pen n = PenFor(out, s, l, p);
-    if ((l.back == 5 || l.back == 4) && !p.skinned) {   // a collar ties the cape or the ribbons to the body
+    if (l.back == 5 || l.back == 4) {   // a collar ties the cape or the ribbons to the body
         const LookTint& t = l.tint[kBack];
         std::vector<P3> c;
         for (int i = 0; i <= 14; i++) { float q = i / 14.f; c.push_back({ (-0.262f + q * 0.584f) * p.dir, -0.055f + 0.052f * sinf(q * kPi), 0.20f * sinf(q * kPi) }); }
@@ -545,7 +553,7 @@ void WearFront(std::vector<PV>& out, const WearState& s, const Look& l, const Se
         Finish f; f.gloss = 0.35f; f.sharp = 8; f.line = 0.009f; f.tile = l.back == 4 ? tFur : tSatin; f.across = 3; f.along = 2; Draw(n, Turn::Yaw(0, { 0, 0, 0 }, 1, 0), g, f);
         if (l.back == 4) { Net pin = Ball({ 0.10f * p.dir, -0.004f, 0.24f }, 0.040f, 0.040f, 0.025f, Mix(TintAt(t, 0, now), kWhite, 0.6f), TintAt(t, 1, now), 10, 7); f.gloss = 1; f.tile = tMetal; f.across = 5; f.along = 6; Draw(n, Turn::Yaw(0, { 0, 0, 0 }, 1, 0), pin, f); }
     }
-    if ((l.flags & 4) && !p.skinned) {   // a skin has a face instead of the visor
+    if (l.flags & 4) {
         const LookTint& t = l.tint[kVisor];
         const float vx = 0.145f, vy = -0.205f, rx = 0.185f, ry = 0.105f;
         n.GlowOval(vx, vy, rx * 1.9f, ry * 2.4f, TintAt(t, 0.5f, now), 0.55f + 0.12f * sinf(ph * 2.2f));
@@ -562,8 +570,7 @@ void WearFront(std::vector<PV>& out, const WearState& s, const Look& l, const Se
         n.Oval(vx + rx * 0.38f, vy - ry * 0.42f, rx * 0.34f, ry * 0.20f, kWhite, 0.55f);
     }
     // the hat grows from the top of the head, not from the middle of the body
-    Pen h = n; h.ox += p.headX * p.dir * p.h * k; h.oy += p.headY * p.h * k + p.h * -0.44f * (1 - k); h.s *= k;
-    Pen halo = h; h.oy += h.s * -0.44f * (1 - p.headK); h.s *= p.headK;
+    Pen h = n; h.oy += p.h * -0.44f * (1 - k); h.s *= k;
     float sway = 0.018f * sinf(ph * 2.1f) - 0.05f * run, yaw = YawOf(s);
     const LookTint& ht = l.tint[kHat];
     switch (l.hat) {
@@ -573,7 +580,7 @@ void WearFront(std::vector<PV>& out, const WearState& s, const Look& l, const Se
     case 4: Ears(h, yaw, true, ht, now); break;
     case 5: Horns(h, yaw, ht, now); break;
     }
-    if (l.flags & 1) HaloRing(halo, l, 1, p.named ? p.ny + p.h * 0.13f : -1e6f, now);
+    if (l.flags & 1) HaloRing(h, l, 1, p.named ? p.ny + p.h * 0.13f : -1e6f, now);
     if (l.pet) {
         Pen q; q.out = &out; q.s = p.h; q.alpha = p.alpha; q.dir = 1;
         q.ox = w.ppu > 0 ? w.px(s.petX) : p.x + (s.petX - p.wx) / kBodyHeight * p.h;

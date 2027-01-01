@@ -11,6 +11,7 @@ typedef void Class; typedef void Method; typedef void Field; typedef void Obj;
     X(void*, il2cpp_thread_current) \
     X(Class*, il2cpp_class_from_name, void*, const char*, const char*) \
     X(Class*, il2cpp_class_get_parent, Class*) \
+    X(Class*, il2cpp_class_get_nested_types, Class*, void**) \
     X(void*, il2cpp_class_get_methods, Class*, void**) \
     X(const char*, il2cpp_method_get_name, Method*) \
     X(unsigned, il2cpp_method_get_param_count, Method*) \
@@ -89,6 +90,12 @@ inline Field* FindField(Class* k, const char* owner, const char* name) {
     return f;
 }
 inline size_t Off(Class* k, const char* owner, const char* name) { Field* f = FindField(k, owner, name); return f ? il2cpp_field_get_offset(f) : 0; }
+
+inline size_t NestedOff(Class* k, const char* inner, const char* name) {   // a field of a class that lives inside another one
+    void* it = nullptr; Class* c = nullptr;
+    while (k && (c = il2cpp_class_get_nested_types(k, &it))) if (!strcmp(il2cpp_class_get_name(c), inner)) break;
+    return Off(c, inner, name);
+}
 
 inline Obj* Invoke(Method* m, void* self = nullptr, void** args = nullptr) {
     if (!m) return nullptr;

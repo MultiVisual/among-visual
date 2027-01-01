@@ -16,7 +16,7 @@ static const struct { const wchar_t* key; int VisualSettings::* f; int lo, hi; }
     { L"visor", &VisualSettings::visor, 0, 1 },
     { L"ring", &VisualSettings::ring, 0, 1 },
     { L"pet", &VisualSettings::pet, 0, 9 },
-    { L"skin", &VisualSettings::skin, 0, 2 },
+    { L"skin", &VisualSettings::skin, 0, 7 },
     { L"scale", &VisualSettings::scale, 70, 130 },
     { L"lift", &VisualSettings::raise, 0, 40 },
     { L"status", &VisualSettings::status, 0, 6 },

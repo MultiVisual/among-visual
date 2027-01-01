@@ -32,6 +32,7 @@ What our mods already do, how it works, and what you need to move it to another 
 |---|---|
 | Hats, halos, wings, tails, pets | head position and facing of the character, a draw point inside the world pass so walls hide them |
 | Whole-character skins | the renderers of the character to rest (`forceRenderingOff`), its movement, vent and kill state; pictures come from `blender/skins.py` |
+| Skins in the cutscenes | the figure of the local player only: intro, own death, own meeting call, own ejection, victory, own body. The skin is a child of the body it stands in for |
 | Santa hats on characters | head position in screen space; sprite from `SantaHat.Pixels` |
 | Footprints in snow | foot positions and a ground height query |
 | Falling snow in the 3D world | ground height around the player, cached in a grid and probed a few cells per frame |

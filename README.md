@@ -173,7 +173,7 @@ The code is in `src/`:
 | `cosmetics.cpp`, `solid.h`, `texture.cpp`, `paint.h` | 3D models and materials: accessories, trails, pets, salutes |
 | `overlay.cpp`, `overlay.hlsl`, `filter.hlsl` | Present hook, weather, HUD, color grading |
 | `menu.cpp`, `preview.h`, `canvas.h`, `widgets.h`, `theme.h`, `measure.h` | Menu and the MultiVisual design system |
-| `skin.cpp` | Pudge and SF skins: picks the animation and the frame |
+| `skin.cpp` | The seven character skins: picks the animation and the frame |
 | `test.cpp` | Tests and screenshots |
 
 Other folders: `models/` holds the skin sprite sheets, `blender/` the light models and the script that renders them, `shared/` the palettes and the icon map, `docs/` the screenshots and design notes.

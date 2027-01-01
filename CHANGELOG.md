@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Five more skins: Terrorblade, Marci, Agnes Tachyon, Lady Nagant and Broodmother. All seven have idle, run, kill, vent, ghost, ladder, victory, ejection and death animations.
+- The skin also plays your part in the cutscenes: the intro, your own death, your meeting call, your ejection, the victory screen and your body. Other players are never replaced. Portraits in the voting list and the zipline keep the picture of the game.
+- Skins are sharper and have real light and shadow: the pictures are 1.5 times larger, SF is painted anew with animated demon wings.
+- The camera of the Spirit Guide ghost, the petting hand and its hat no longer float in front of a skin.
+- Hats, halo, wings, cape, ribbons and the visor shimmer are hidden while a skin is on and return when it is taken off. Trails, aura, floor ring and the pet stay. The settings and the look friends see do not change.
+
 ## 1.0
 
 First version.

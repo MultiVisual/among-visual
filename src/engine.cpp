@@ -7,6 +7,7 @@
 #include "cosmetics.h"
 #include "engine.h"
 #include "world.h"
+#include "skin.h"
 #include "net_crypto.h"
 #include <algorithm>
 #include <cmath>
@@ -27,6 +28,7 @@ const char* const kIcalls[] = {
     "UnityEngine.SpriteRenderer::get_color_Injected", "UnityEngine.Screen::get_height",
     "UnityEngine.Behaviour::get_enabled", "UnityEngine.Behaviour::set_enabled",
     "UnityEngine.Renderer::set_forceRenderingOff",
+    "UnityEngine.Renderer::get_localBounds_Injected", "UnityEngine.SpriteRenderer::get_flipX",
 };
 const int kIcallCount = sizeof kIcalls / sizeof *kIcalls;
 
@@ -36,7 +38,7 @@ static struct {
     void (*position)(Obj*, V3*); void (*lossy)(Obj*, V3*);
     bool (*drawn)(Obj*); bool (*visible)(Obj*); void (*bounds)(Obj*, Bounds*);
     void (*color)(Obj*, Rgba*); int (*screenH)(); bool (*isOn)(Obj*); void (*setOn)(Obj*, bool);
-    void (*rest)(Obj*, bool);
+    void (*rest)(Obj*, bool); void (*own)(Obj*, Bounds*); bool (*flip)(Obj*);
 } U;
 
 static struct {
@@ -48,6 +50,10 @@ static struct {
     size_t physics, anims, killTimer; Method* venting;   // what the skins act out
     Method *flipX, *layerVisible;
     size_t clientId, gone, dead, infoPlayer;
+    // cutscenes
+    Method *spawning, *myOutfit, *poolColor, *cachedColor, *inside, *findAll; size_t onLadder, role, petHand, petHandPic, handHat, guideHand, guideParts;
+    size_t poolLayer, poolHands, poolOther, introMe, exiled, exileData, exileWho, victim, caller, callerClassic, corpse, corpsePics, outfitColor, cachedDead;
+    Class *guide, *killShow, *callShow, *endShow, *pool, *deadBody;
     // session
     Field* client; size_t mode, gameId, myClient, gameState;
     Method* codeName;
@@ -62,7 +68,7 @@ static struct {
     Field* winners; size_t isYou;
 } G;
 
-static bool g_solid, g_symbols, g_people, g_walls, g_screens, g_codes, g_wins, g_zoomOk, g_photoOk;
+static bool g_acts, g_solid, g_symbols, g_people, g_walls, g_screens, g_codes, g_wins, g_zoomOk, g_photoOk;
 
 bool EngineSymbols(HMODULE game) {
     memset(&G, 0, sizeof G);
@@ -106,6 +112,28 @@ bool EngineSymbols(HMODULE game) {
     G.dead = Off(info, "NetworkedPlayerInfo", "IsDead");
     g_people = G.local && G.all && G.cosmetics && G.outfitType && G.inVent && G.shifting && G.data && G.notReal && G.playerId && G.getData && G.getVisible && G.getAlpha &&
         G.shownAs && G.mixup && G.bodySprite && G.flipX && G.layerVisible && G.spriteOf && G.infoPlayer && G.clientId && G.gone && G.dead;
+
+    // A skin in the cutscenes. Without these it simply stays out of them
+    {
+        int before = g_missing;
+        G.spawning = FindMethod(FindClass("", "PlayerAnimations"), "PlayerAnimations", "IsPlayingSpawnAnimation"); G.onLadder = Off(pc, "PlayerControl", "onLadder");
+        G.role = Off(info, "NetworkedPlayerInfo", "Role"); G.guide = FindClass("", "SpiritGuideRole");
+        G.guideHand = Off(G.guide, "SpiritGuideRole", "cameraHandSpriteRenderer"); G.guideParts = Off(G.guide, "SpiritGuideRole", "cameraPartsRenderer");
+        G.petHand = Off(bs, "PlayerBodySprite", "PettingHand"); G.handHat = Off(bs, "PlayerBodySprite", "HandHat"); G.petHandPic = Off(FindClass("", "PlayerPettingHand"), "PlayerPettingHand", "HandSprite");
+        G.myOutfit = FindMethod(info, "NetworkedPlayerInfo", "get_DefaultOutfit");
+        G.pool = FindClass("", "PoolablePlayer"); G.poolColor = FindMethod(G.pool, "PoolablePlayer", "get_ColorId");
+        G.poolLayer = Off(G.pool, "PoolablePlayer", "cosmetics"); G.poolHands = Off(G.pool, "PoolablePlayer", "Hands"); G.poolOther = Off(G.pool, "PoolablePlayer", "OtherBodySprites");
+        G.introMe = Off(FindClass("", "IntroCutscene"), "IntroCutscene", "ourCrewmate");
+        Class* exile = FindClass("", "ExileController"); G.exiled = Off(exile, "ExileController", "Player"); G.exileData = Off(exile, "ExileController", "initData");
+        G.killShow = FindClass("", "OverlayKillAnimation"); G.victim = Off(G.killShow, "OverlayKillAnimation", "victimParts");
+        G.callShow = FindClass("", "MeetingCalledAnimation"); G.caller = Off(G.callShow, "MeetingCalledAnimation", "playerParts"); G.callerClassic = Off(G.callShow, "MeetingCalledAnimation", "classicPlayerParts");
+        G.endShow = FindClass("", "EndGameManager"); G.deadBody = FindClass("", "DeadBody"); G.corpse = Off(G.deadBody, "DeadBody", "ParentId"); G.corpsePics = Off(G.deadBody, "DeadBody", "bodyRenderers");
+        Class* cached = FindClass("", "CachedPlayerData"); G.cachedColor = FindMethod(cached, "CachedPlayerData", "get_ColorId"); G.cachedDead = Off(cached, "CachedPlayerData", "IsDead");
+        G.inside = FindMethod(FindClass("UnityEngine", "GameObject"), "GameObject", "GetComponentsInChildren", { "System.Type" });
+        G.findAll = FindMethod(FindClass("UnityEngine", "Object"), "Object", "FindObjectsOfType", { "System.Type" });
+        G.outfitColor = NestedOff(info, "PlayerOutfit", "ColorId"); G.exileWho = NestedOff(exile, "InitProperties", "networkedPlayer");
+        g_acts = g_missing == before;
+    }
 
     G.client = FindField(client, "AmongUsClient", "Instance");
     G.mode = Off(net, "InnerNetClient", "NetworkMode");
@@ -151,7 +179,7 @@ bool EngineSymbols(HMODULE game) {
 }
 
 std::vector<Feature> EngineFeatures() {
-    return { { L"образы на персонажах", g_people && g_screens }, { L"образы в матче", g_people && g_screens && g_walls }, { L"глубина и снег на карте", g_solid && G.solidMask && G.between }, { L"обмен с друзьями", g_codes },
+    return { { L"образы на персонажах", g_people && g_screens }, { L"образы в матче", g_people && g_screens && g_walls }, { L"глубина и снег на карте", g_solid && G.solidMask && G.between }, { L"скин в катсценах", g_acts && g_solid && G.winners }, { L"обмен с друзьями", g_codes },
              { L"зум в лобби", g_zoomOk }, { L"скрытие интерфейса игры", g_photoOk }, { L"салют за победу", g_wins } };
 }
 
@@ -172,6 +200,7 @@ bool EngineInit(HMODULE game) {
     bool tint = Native(U.color, 12); world &= Native(U.screenH, 13);
     bool sw = Native(U.isOn, 14); sw &= Native(U.setOn, 15);
     if (!Native(U.rest, 16)) U.rest = nullptr;
+    g_acts &= Native(U.own, 17); g_acts &= Native(U.flip, 18);
     g_people &= world && body; g_screens &= tint;
     g_zoomOk = world && ortho && G.lobby && G.ship;
     g_photoOk = sw && G.hud && G.uiCamera && G.meeting;
@@ -211,28 +240,32 @@ static void UiCamera(bool hide) {
 struct Resting { Obj* o; unsigned h; bool keep; };
 static std::vector<Resting> g_rest;
 static bool Rests(Obj* o) { for (const Resting& r : g_rest) if (r.o == o) return true; return false; }
-static void Rest(const std::vector<Seen>& seen, const std::vector<void*>& who) {
+static void Rest(const std::vector<Seen>& seen, const std::vector<void*>& who, const std::vector<void*>& more) {
     for (Resting& r : g_rest) r.keep = false;
+    auto put = [](void* p) {
+        Obj* o = (Obj*)p; if (!U.rest || !Alive(o)) return;
+        auto i = std::find_if(g_rest.begin(), g_rest.end(), [&](const Resting& r) { return r.o == o; });
+        if (i != g_rest.end()) { i->keep = true; return; }
+        U.rest(o, true); g_rest.push_back({ o, il2cpp_gchandle_new(o, true), true });
+    };
     for (const Seen& s : seen) {
         if (!U.rest || std::find(who.begin(), who.end(), s.who) == who.end()) continue;
-        for (void* p : s.parts) {
-            Obj* o = (Obj*)p; if (!Alive(o)) continue;
-            auto i = std::find_if(g_rest.begin(), g_rest.end(), [&](const Resting& r) { return r.o == o; });
-            if (i != g_rest.end()) { i->keep = true; continue; }
-            U.rest(o, true); g_rest.push_back({ o, il2cpp_gchandle_new(o, true), true });
-        }
+        for (void* p : s.parts) put(p);
     }
+    for (void* p : more) put(p);
     for (auto i = g_rest.begin(); i != g_rest.end();) {
         if (i->keep) { ++i; continue; }
         if (Alive(i->o)) U.rest(i->o, false);
         il2cpp_gchandle_free(i->h); i = g_rest.erase(i);
     }
 }
+static void ActsForget();
 static volatile bool g_zoomAllowed;
 bool EngineZoomAllowed() { return g_zoomAllowed; }
 
 void EngineShutdown() {
-    try { Rest({}, {}); } catch (...) { Log("clean-up: pictures failed"); }
+    try { ActsForget(); } catch (...) {}
+    try { Rest({}, {}, {}); } catch (...) { Log("clean-up: pictures failed"); }
     try { WorldClear(); } catch (...) { Log("clean-up: world failed"); }
     try { if (g_zoomOk) ZoomBack(); } catch (...) { Log("clean-up: zoom failed"); }
     try { UiCamera(false); } catch (...) { Log("clean-up: UI camera failed"); }
@@ -300,6 +333,12 @@ static std::vector<Cloud> Spores() {
         Bounds b{}; U.bounds(sp, &b);
         v.push_back({ b.mid.x, b.mid.y, (std::max)(b.half.x, b.half.y) });
     }
+    return v;
+}
+
+static std::vector<Obj*> Items(Obj* array) {   // the living objects of a managed array
+    std::vector<Obj*> v; int n = array ? *(int*)((char*)array + 0x18) : 0;
+    for (int i = 0; i < n && i < 256; i++) { Obj* o = *(Obj**)((char*)array + 0x20 + (size_t)i * 8); if (Alive(o)) v.push_back(o); }
     return v;
 }
 
@@ -404,10 +443,21 @@ static void ReadPlayers(Scene& out, bool world, RoomInfo& room, bool online, int
         }
         if (s.self) {
             Obj *hat = AliveAt(layer, G.hat), *visor = AliveAt(layer, G.visor), *skin = AliveAt(layer, G.skin);
-            Obj* all[5] = { sprite, hat ? AliveAt(hat, G.hatFront) : nullptr, hat ? AliveAt(hat, G.hatBack) : nullptr, visor ? AliveAt(visor, G.visorImage) : nullptr, skin ? AliveAt(skin, G.skinImage) : nullptr };
-            for (int k = 0; k < 5; k++) s.parts[k] = all[k];
+            int k = 0; auto put = [&](Obj* o) { if (o && k < 16) s.parts[k++] = o; };
+            put(sprite);
+            if (hat) { put(AliveAt(hat, G.hatFront)); put(AliveAt(hat, G.hatBack)); }
+            if (visor) put(AliveAt(visor, G.visorImage));
+            if (skin) put(AliveAt(skin, G.skinImage));
+            if (g_acts) {
+                if (Obj* hand = AliveAt(holder, G.petHand)) put(AliveAt(hand, G.petHandPic));
+                put(AliveAt(holder, G.handHat));
+                Obj* role = pc == me ? AliveAt(info, G.role) : nullptr;
+                if (role && *(Class**)role == G.guide) { put(AliveAt(role, G.guideHand)); for (Obj* o : Items(At<Obj*>(role, G.guideParts))) put(o); }   // the camera floats where the small hand of the crewmate was
+                s.climbing = At<bool>(pc, G.onLadder);
+            }
             Obj* ph = AliveAt(pc, G.physics); Obj* an = ph && G.anims ? At<Obj*>(ph, G.anims) : nullptr;
             if (an && G.venting) s.venting = Unbox<bool>(Invoke(G.venting, an), false);
+            if (an && g_acts && state == kStateLobby) s.landing = Unbox<bool>(Invoke(G.spawning, an), false);
             if (pc == me && G.killTimer) s.killTimer = (std::max)(0.f, At<float>(pc, G.killTimer));
         }
         if (Obj* name = AliveAt(layer, G.nameText)) {
@@ -416,6 +466,78 @@ static void ReadPlayers(Scene& out, bool world, RoomInfo& room, bool online, int
             s.nx = out.view.px(q.x); s.ny = out.view.py(q.y);
         }
         seen.push_back(s);
+    }
+}
+
+// ---- Cutscenes: only the figure of the local player, and only where the game shows it anyway. Nobody else's role or fate can be read from it ----
+static Obj* TypeOf(Class* k) { return il2cpp_type_get_object(il2cpp_class_get_type(k)); }
+static std::vector<Obj*> Inside(Obj* component, Class* k) { void* args[] = { TypeOf(k) }; return Items(Invoke(G.inside, U.object(component), args)); }
+struct Kept { Obj* o; unsigned h; };
+static std::vector<Kept> g_found; static ULONGLONG g_lookAt;   // things that have to be searched for: the results screen and my own body
+static void ActsForget() { for (Kept& f : g_found) il2cpp_gchandle_free(f.h); g_found.clear(); g_lookAt = 0; }
+static void Search(Class* k) {
+    ULONGLONG now = GetTickCount64(); if (now < g_lookAt) return;
+    ActsForget(); g_lookAt = now + 400;
+    void* args[] = { TypeOf(k) };
+    for (Obj* o : Items(Invoke(G.findAll, nullptr, args))) g_found.push_back({ o, il2cpp_gchandle_new(o, true) });
+}
+
+static bool Measure(Act& a, bool trust) {   // trust: the picture is a standing character, its size can be used
+    if (!Alive(a.body) || !U.active(U.object(a.body)) || !U.drawn(a.body)) return false;
+    Bounds b{}; U.own(a.body, &b);
+    const float usual = kBodyHeight / 0.35f;
+    float tall = b.half.y * 2; if (tall < 0.01f) return false;
+    a.h = trust ? tall : usual; a.x = b.mid.x;
+    a.feet = trust || tall < usual * 1.4f ? b.mid.y - b.half.y : b.mid.y - usual / 2;
+    a.left = U.flip(a.body);
+    Rgba c{ 1, 1, 1, 1 }; U.color(a.body, &c); a.alpha = c.a;
+    return true;
+}
+static void Figure(std::vector<Act>& out, Obj* pool, int color, int clip, float delay = 0) {
+    if (!Alive(pool) || (color >= 0 && Unbox<int>(Invoke(G.poolColor, pool), -1) != color)) return;
+    Obj* layer = AliveAt(pool, G.poolLayer); Obj* holder = layer ? At<Obj*>(layer, G.bodySprite) : nullptr;
+    Act a; a.body = holder ? AliveAt(holder, G.spriteOf) : nullptr; a.clip = clip; a.delay = delay;
+    if (!a.body || !Measure(a, delay <= 0)) return;
+    auto put = [&](Obj* o) { if (o) a.parts.push_back(o); };
+    put(a.body);
+    if (Obj* hat = AliveAt(layer, G.hat)) { put(AliveAt(hat, G.hatFront)); put(AliveAt(hat, G.hatBack)); }
+    if (Obj* visor = AliveAt(layer, G.visor)) put(AliveAt(visor, G.visorImage));
+    if (Obj* skin = AliveAt(layer, G.skin)) put(AliveAt(skin, G.skinImage));
+    for (size_t list : { G.poolHands, G.poolOther }) for (Obj* o : Items(At<Obj*>(pool, list))) put(o);
+    out.push_back(std::move(a));
+}
+static void ReadActs(int state, std::vector<Act>& out) {
+    static int was = -1; if (was != state) { was = state; ActsForget(); }
+    if (state == kStateEnded) {
+        Obj *win = StaticObj(G.winners), *mine = nullptr;
+        for (int i = 0; i < ListCount(win) && i < 32; i++) if (At<bool>(ListItem(win, i), G.isYou)) { mine = ListItem(win, i); break; }
+        if (!mine) return;                     // the losers are not on the picture
+        int color = Unbox<int>(Invoke(G.cachedColor, mine), -1); if (color < 0) return;
+        Search(G.endShow);
+        for (Kept& f : g_found) if (Alive(f.o)) for (Obj* p : Inside(f.o, G.pool)) { Figure(out, p, color, At<bool>(mine, G.cachedDead) ? cGhost : cWin); if (!out.empty()) return; }
+        return;
+    }
+    if (state != kStateInGame && state != kStateMeeting && state != kStateFreeplay) return;
+    Obj* me = StaticObj(G.local); Obj* info = Alive(me) ? InfoOf(me) : nullptr;
+    if (!Alive(info)) return;
+    Obj* outfit = Invoke(G.myOutfit, info); int color = At<int>(outfit, G.outfitColor, -1);
+    if (color < 0) return;
+    if (Obj* intro = StaticObj(G.intro); Alive(intro)) Figure(out, AliveAt(intro, G.introMe), color, cIdle);
+    if (Obj* exile = StaticObj(G.exile); Alive(exile)) { Obj* data = At<Obj*>(exile, G.exileData); if (data && At<Obj*>(data, G.exileWho) == info) Figure(out, AliveAt(exile, G.exiled), -1, cFly); }
+    Obj *hud = Hud(), *over = hud ? AliveAt(hud, G.killOverlay) : nullptr;
+    if (over && Ask(G.killOpen, over)) {
+        for (Obj* k : Inside(over, G.killShow)) Figure(out, AliveAt(k, G.victim), color, cDeath, 0.7f);   // this one is shown to the victim only
+        for (Obj* k : Inside(over, G.callShow)) for (size_t who : { G.caller, G.callerClassic }) Figure(out, AliveAt(k, who), color, cIdle);
+    }
+    if (At<bool>(info, G.dead) && state != kStateMeeting) {
+        Search(G.deadBody);
+        BYTE id = At<BYTE>(me, G.playerId);
+        for (Kept& f : g_found) if (Alive(f.o) && At<BYTE>(f.o, G.corpse) == id) {
+            Act a; a.parts = Items(At<Obj*>(f.o, G.corpsePics)); a.clip = cDeath; a.still = true;
+            if (a.parts.empty()) continue;
+            a.body = a.parts[0];
+            if (Measure(a, false)) out.push_back(std::move(a));
+        }
     }
 }
 
@@ -476,7 +598,10 @@ void EngineFrame(const EngineWish& w, Scene& out, RoomInfo& room) {
         Obj *ship = StaticObj(G.ship), *lobby = StaticObj(G.lobby);
         t.place = !G.solidMask || !G.between ? nullptr : Alive(ship) ? ship : Alive(lobby) ? lobby : nullptr;
         VisualSettings wish = w.v; if (!U.rest) wish.skin = 0;   // the game's character would stick out from behind
+        static std::vector<Act> acts; acts.clear();
+        if (wish.skin && g_acts && G.winners) ReadActs(out.state, acts); else ActsForget();
+        t.acts = &acts;
         WorldFrame(t, wish, out);
-        Rest(seen, WorldSkinned());
+        Rest(seen, WorldSkinned(), WorldRested());
     }
 }

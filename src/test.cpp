@@ -507,15 +507,15 @@ static int Overlay(const std::wstring& dir) {
 
 static void Skins() {
     for (int k = 1; k < kSkinCount; k++) {
-        const TileSet& t = SkinSheet(k);
-        CHECK(t.size == 2048 && t.high == 1536 && t.level.size() == 12 && t.level.back().size() == 1);
+        auto sheet = SkinSheet(k); const TileSet& t = *sheet;
+        CHECK(t.size == 3072 && t.high == 3840 && t.level.size() == 12 && t.level.back().size() == 1);
         bool clean = t.size > 0;               // nothing crosses the border of a cell
-        for (int y = 0; clean && y < t.high; y++) for (int x = 0; x < t.size; x++) if ((x % 256 == 0 || x % 256 == 255 || y % 256 == 0 || y % 256 == 255) && t.level[0][(size_t)y * t.size + x] >> 24) { clean = false; break; }
+        for (int y = 0; clean && y < t.high; y++) for (int x = 0; x < t.size; x++) if ((x % 384 == 0 || x % 384 == 383 || y % 384 == 0 || y % 384 == 383) && t.level[0][(size_t)y * t.size + x] >> 24) { clean = false; break; }
         Check(clean, "every picture of the skin fits its cell");
     }
-    CHECK(SkinSheet(0).size == 0 && SkinSheet(99).size == 0);
+    CHECK(SkinSheet(0)->size == 0 && SkinSheet(99)->size == 0); CHECK(SkinCards().size == 3072 && SkinCards().high == 384);
     SkinState s; Seen p; double now = 1; float speed = 0; int cell = 0;
-    auto run = [&](double sec) { for (int i = 0; i < sec * 100; i++) { now += 0.01; cell = SkinStep(s, p, speed, now, 0.01f); if (cell < 0 || cell > 45) return false; } return true; };
+    auto run = [&](double sec) { for (int i = 0; i < sec * 100; i++) { now += 0.01; cell = SkinStep(s, p, speed, now, 0.01f); if (cell < 0 || cell > 79) return false; } return true; };
     auto in = [&](int a, int n) { return cell >= a && cell < a + n; };
     p.killTimer = 0;
     CHECK(run(1) && in(0, 8)); speed = 2.5f; CHECK(run(1) && in(8, 12)); speed = 0; CHECK(run(0.05) && in(0, 8));
@@ -523,7 +523,19 @@ static void Skins() {
     p.killTimer = 0; run(0.1); now += 20; p.killTimer = 25; CHECK(run(0.1) && in(0, 8));                // a new cooldown after a meeting is not a hit
     p.venting = true; CHECK(run(0.6) && cell == 37); p.venting = false; now += 30;                      // into the vent, half a minute inside
     CHECK(run(0.02) && in(30, 8) && cell >= 36); CHECK(run(0.45) && cell == 30); CHECK(run(0.3) && in(0, 8));
+    p.climbing = true; CHECK(run(1) && in(46, 8)); p.climbing = false; CHECK(run(0.1) && in(0, 8));
+    p.landing = true; CHECK(run(1) && in(54, 8)); p.landing = false; CHECK(run(0.1) && in(0, 8));
     p.ghost = true; CHECK(run(1) && in(38, 8));
+    CHECK(SkinPlay(cFly, 0) == 62 && SkinPlay(cFly, 0.85) == 62 && SkinPlay(cDeath, 0) == 70 && SkinPlay(cDeath, 99) == 79 && SkinPlay(cVentOut, 0) == 37);
+    // Under a skin the clothes rest, the effects and the pet stay, and the look itself does not change.
+    VisualSettings v; v.hat = 1; v.halo = 1; v.back = 4; v.visor = 1; v.pet = 0; v.aura = v.ring = 0;
+    const Look full = LookFrom(v, 0); WearState wear; WorldView view; Seen me; me.h = 90; me.self = true;
+    auto count = [&](const Look& l, bool skin, bool front) { std::vector<PV> o; me.skinned = skin; if (front) WearFront(o, wear, l, me, view, 1); else WearBack(o, wear, l, me, 1); return o.size(); };
+    CHECK(count(full, false, true) > 0 && count(full, false, false) > 0);
+    CHECK(count(full, true, true) == 0 && count(full, true, false) == 0);
+    v.pet = 4; CHECK(count(LookFrom(v, 0), true, true) > 0);
+    v.aura = 1; size_t aura = count(LookFrom(v, 0), true, false); v.ring = 1; CHECK(aura > 0 && count(LookFrom(v, 0), true, false) > aura);
+    v.pet = v.aura = v.ring = 0; Look again = LookFrom(v, 0); CHECK(!memcmp(&again, &full, sizeof full));
 }
 
 static int Menu(const std::wstring& dir, const std::wstring& extra) {
@@ -570,7 +582,7 @@ static int Menu(const std::wstring& dir, const std::wstring& extra) {
     for (int i = 1; i < 3; i++) shot(extra + L"\\air" + std::to_wstring(i) + L".png", 1, i);
     for (int i = 0; i < 3; i++) shot(extra + L"\\screen" + std::to_wstring(i) + L".png", 2, i);
     for (int i = 0; i < kSkinCount; i++) { g_visuals.skin = i; MenuRefresh(); shot(extra + L"\\skin" + std::to_wstring(i) + L".png", 0, 5); }
-    for (int i = 0; i < 3; i++) { g_visuals.skin = 1 + i % 2; g_visuals.hat = i == 0 ? 1 : i == 1 ? 2 : 5; g_visuals.back = i == 2 ? 4 : 1; MenuRefresh(); shot(extra + L"\\skin_worn" + std::to_wstring(i) + L".png", 0, i == 0 ? 2 : 0); }
+    for (int i = 0; i < 3; i++) { g_visuals.skin = 1 + i; g_visuals.hat = i == 0 ? 1 : i == 1 ? 2 : 5; g_visuals.back = i == 2 ? 4 : 1; MenuRefresh(); shot(extra + L"\\skin_worn" + std::to_wstring(i) + L".png", 0, i == 0 ? 2 : i == 1 ? 0 : 3); }
     g_visuals.skin = 0; MenuRefresh();
     shot(extra + L"\\configs.png", 4, -1);
     printf("     menu cost: full %.2f ms, idle %.2f ms\n", MenuCost(false), MenuCost(true));

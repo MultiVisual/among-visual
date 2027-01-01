@@ -3,6 +3,12 @@ IDI_APP   ICON "assets\\app.ico"
 RES_LOGO  10   "assets\\logo.png"
 #ifdef MENU
 RES_ICONS 10   "assets\\icons.ttf"
+110       10   "models\\skin_cards.png"
 111       10   "models\\pudge_sheet.png"
 112       10   "models\\sf_sheet.png"
+113       10   "models\\terror_sheet.png"
+114       10   "models\\marci_sheet.png"
+115       10   "models\\agnes_sheet.png"
+116       10   "models\\nagant_sheet.png"
+117       10   "models\\brood_sheet.png"
 #endif

@@ -75,9 +75,9 @@ static void Preview(float x, float y, float w, float h, bool walk) {
     p.h = 90.f * K; p.x = (x + w * 0.52f + OX) * K; p.y = p.gy = (y + h * 0.64f + OY) * K;
     view.camX = p.wx; view.ppu = p.h / kBodyHeight; view.sx = p.x; view.sy = p.y;
     Look l = LookFrom(V, Y.palette);
-    int skin = V.skin && SkinSheet(V.skin).size ? V.skin : 0;
+    int skin = V.skin && SkinSheet(V.skin)->size ? V.skin : 0;
     WearStep(g_wear, l, p, U.now, U.dt);
-    const Seen body = p; if (skin) SkinFit(p, skin, view.ppu);
+    const Seen body = p; if (skin) SkinFit(p, view.ppu);
     const Seen fit = p;
     WearTrail(tri, g_wear, l, view, p.h, U.now, 1);
     WearBack(tri, g_wear, l, p, U.now);
@@ -86,7 +86,7 @@ static void Preview(float x, float y, float w, float h, bool walk) {
         Triangles(tri, x, y, w, h); tri.clear();
         static SkinState acting; p.dir = 1; p.y = body.y; p.gy = body.gy; p.h = body.h;
         SkinShape(tri, SkinStep(acting, p, walk ? 2.5f : 0.f, U.now, U.dt), body, l.scale / 100.f);
-        Triangles(tri, x, y, w, h, SkinSheet(skin)); tri.clear();
+        Triangles(tri, x, y, w, h, *SkinSheet(skin)); tri.clear();
         p = fit;
     } else DrawCrewmate(tri, p.x, p.y, p.h, 1, { 214, 52, 66 }, U.now, walk ? 1.f : 0.f);
     WearFront(tri, g_wear, l, p, view, U.now);
@@ -131,23 +131,24 @@ static void Colours(Part part, const wchar_t* title, float x, float y, float w) 
     }
 }
 
-static void Skins(float x, float y, float w, float h) {   // three cards with the characters themselves
-    static const wchar_t* names[] = { L"Без скина", L"Pudge", L"SF" };
+static void Skins(float x, float y, float w, float h) {   // cards with the characters themselves
+    static const wchar_t* names[kSkinCount] = { L"Без скина", L"Pudge", L"SF", L"Террор", L"Марси", L"Агнес", L"Леди Наган", L"Бруда" };
     static std::vector<PV> tri;
-    float one = (w - 16.f) / 3.f;
-    for (int i = 0; i < 3; i++) {
+    const float one = (w - 24.f) / 4.f, top = y; h = (h - 8.f) / 2.f;
+    for (int i = 0; i < kSkinCount; i++) {
+        y = top + (i / 4) * (h + 8.f);
         std::string key = "skin" + std::to_string(i);
-        float cx = x + i * (one + 8.f);
+        float cx = x + (i % 4) * (one + 8.f);
         if (ui::Click(U, key, cx, y, one, h)) V.skin = i;
         float on = ui::Anim(U, "grid " + key, V.skin == i ? 1.f : 0.f), hot = ui::Hot(U, key, ui::Over(U, cx, y, one, h));
         Round(cx, y, one, h, 22.f, A(kWhite, 26.f + 22.f * hot));
         Rim(cx, y, one, h, 22.f, 0.4f);
         ui::Candy(U, cx, y, one, h, 22.f, on);
         tri.clear();
-        Seen p; p.dir = 1; p.h = (i ? 66.f : 74.f) * K; p.x = (cx + one / 2.f - (i ? 7.f : 0.f) + OX) * K; p.y = p.gy = (y + 72.f + OY) * K;
+        Seen p; p.dir = 1; p.h = (i ? 42.f : 56.f) * K; p.x = (cx + one / 2.f + OX) * K; p.y = p.gy = (y + (i ? 53.f : 48.f) + OY) * K;
         if (!i) { DrawCrewmate(tri, p.x, p.y, p.h, 1, { 214, 52, 66 }, 0, 0); Triangles(tri, cx, y, one, h); }
-        else if (SkinSheet(i).size) { SkinShape(tri, 0, p, 1); Triangles(tri, cx, y, one, h, SkinSheet(i)); }
-        TextCenter(15, cx + one / 2.f, y + h - 20.f, Solid(Mix(kText, ui::InkOnAccent(U), on)), names[i]);
+        else if (SkinCards().size) { SkinCard(tri, i, p); Triangles(tri, cx, y, one, h, SkinCards()); }
+        TextCenter(13, cx + one / 2.f, y + h - 16.f, Solid(Mix(kText, ui::InkOnAccent(U), on)), names[i]);
     }
 }
 
@@ -169,14 +170,14 @@ static void TabLook(float x, float y, float w) {
         TextMid(Bold + 17, in, y + 27.f, Solid(kText), L"Головной убор");
         Grid("hat", { L"Нет", L"Колпак", L"Корона", L"Кот", L"Лиса", L"Рожки" }, V.hat, in, y + 48.f, iw, 3);
         Flag("halo", ico::Magic, L"Нимб над головой", V.halo, in - 6.f, y + 148.f, iw + 12.f);
-        Wrap(14, in, y + 232.f, iw, 20.f, Solid(kMuted), L"Нимб можно носить вместе с любым головным убором.");
+        Wrap(14, in, y + 232.f, iw, 20.f, Solid(kMuted), V.skin ? L"Со скином не видно. Снимешь скин, и всё вернётся, как было." : L"Нимб можно носить вместе с любым головным убором.");
         part = g_part[0] ? kHalo : kHat; title = g_part[0] ? L"Цвет нимба" : L"Цвет головного убора";
         choose({ L"Убор", L"Нимб" }, g_part[0], 180.f);
         break;
     case 1:
         TextMid(Bold + 17, in, y + 27.f, Solid(kText), L"За спиной");
         Grid("back", { L"Нет", L"Ангел", L"Демон", L"Кибер", L"Плащ", L"Ленты" }, V.back, in, y + 48.f, iw, 3);
-        Wrap(14, in, y + 158.f, iw, 20.f, Solid(kMuted), L"Крылья машут быстрее на бегу, плащ и ленты развеваются.");
+        Wrap(14, in, y + 158.f, iw, 20.f, Solid(kMuted), V.skin ? L"Со скином не видно. Снимешь скин, и всё вернётся, как было." : L"Крылья машут быстрее на бегу, плащ и ленты развеваются.");
         part = kBack; title = L"Цвет за спиной";
         break;
     case 2:
@@ -188,7 +189,7 @@ static void TabLook(float x, float y, float w) {
     case 3:
         TextMid(Bold + 17, in, y + 27.f, Solid(kText), L"Свечение");
         Flag("aura", ico::Sun, L"Мягкая аура", V.aura, in - 6.f, y + 48.f, iw + 12.f);
-        Flag("visor", ico::Eye, L"Перелив визора", V.visor, in - 6.f, y + 114.f, iw + 12.f);
+        Flag("visor", ico::Eye, V.skin ? L"Визор (скрыт скином)" : L"Перелив визора", V.visor, in - 6.f, y + 114.f, iw + 12.f);
         Flag("ring", ico::Target, L"Кольцо под ногами", V.ring, in - 6.f, y + 180.f, iw + 12.f);
         part = g_part[1] == 1 ? kVisor : g_part[1] == 2 ? kRing : kAura;
         title = g_part[1] == 1 ? L"Цвет визора" : g_part[1] == 2 ? L"Цвет кольца" : L"Цвет ауры и салюта";
@@ -196,10 +197,9 @@ static void TabLook(float x, float y, float w) {
         break;
     case 5:
         TextMid(Bold + 17, in, y + 27.f, Solid(kText), L"Скин персонажа");
-        Skins(in, y + 48.f, iw, 150.f);
-        Wrap(14, in, y + 214.f, iw, 20.f, Solid(kMuted), L"Шапки, нимб, крылья, следы, аура и питомец надеваются поверх скина.");
+        Skins(in, y + 48.f, iw, h - 48.f - 14.f);
         TextMid(Bold + 17, x + ui::PAD, cy + 28.f, Solid(kText), V.skin ? L"Анимации скина" : L"Скин выключен");
-        Wrap(14, x + ui::PAD, cy + 50.f, w - ui::PAD * 2.f, 20.f, Solid(kMuted), V.skin ? L"Стоит, идёт, бьёт, прыгает в люк и вылезает, летает призраком. Скин видишь только ты: остальные игроки видят твоего обычного персонажа." : L"Выбери Pudge или SF, и он заменит твоего персонажа на экране. Вернуть обычного можно в любой момент.");
+        Wrap(14, x + ui::PAD, cy + 50.f, w - ui::PAD * 2.f, 20.f, Solid(kMuted), V.skin ? L"Бежит, бьёт, лезет в люк и по лестнице, летает призраком, играет твою роль в катсценах. Скин видишь только ты. Шапка, нимб, крылья и визор ждут под ним и вернутся без него." : L"Выбери героя, и он заменит твоего персонажа на экране и в катсценах. Вернуть обычного можно в любой момент.");
         return;
     default:
         TextMid(Bold + 17, in, y + 27.f, Solid(kText), L"Мини-питомец");
