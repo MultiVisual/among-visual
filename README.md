@@ -31,7 +31,7 @@
 <div align="center">
 
 <a href="https://github.com/MultiVisual/among-visual/releases/latest">
-  <img src="https://img.shields.io/badge/Download_Latest_Release-AmongVisual.zip_(v1.0)-FF387C?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release" />
+  <img src="https://img.shields.io/badge/Download_Latest_Release-AmongVisual.exe_(v1.1)-FF387C?style=for-the-badge&logo=github&logoColor=white" alt="Download Latest Release" />
 </a>
 
 </div>
@@ -40,7 +40,7 @@
 
 | Artifact | Platform | Requirements |
 | :--- | :--- | :--- |
-| **`AmongVisual.zip`** (`AmongVisual.exe` + `AmongVisual.dll`) | Windows 10 / 11 (x64) | Among Us (Steam, Unity 2022.3.44f1, Direct3D 11, IL2CPP) |
+| **`AmongVisual.exe`** (single standalone file) | Windows 10 / 11 (x64) | Among Us (Steam, Unity 2022.3.44f1, Direct3D 11, IL2CPP) |
 
 > [!NOTE]
 > **Strictly cosmetic & fair-play.** No impostor reveal, no role ESP, no wallhacks, no ghost leaks, no speed/cooldown cheats, and **zero game files modified**. Closing the launcher or clicking **Вычистить** cleanly restores everything.
@@ -92,7 +92,7 @@
 <a id="quick-start"></a>
 ## 🚀 Quick Start & Usage
 
-1. Download **`AmongVisual.zip`** from [Releases](https://github.com/MultiVisual/among-visual/releases/latest) and extract both **`AmongVisual.exe`** and **`AmongVisual.dll`** into the same folder.
+1. Download **`AmongVisual.exe`** from [Releases](https://github.com/MultiVisual/among-visual/releases/latest) (single standalone file, no archive to extract).
 2. Launch **Among Us** via Steam.
 3. Run **`AmongVisual.exe`** and press **Подключить к игре** (Connect).
 4. Tap **Right Shift** in-game to open or close the Liquid Glass menu.

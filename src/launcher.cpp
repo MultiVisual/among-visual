@@ -48,6 +48,41 @@ static std::wstring Clean() {   // empty = fine
     for (int i = 0; i < 600; i++) { if (!Exists(L"Unload", g.pid)) return L""; Sleep(50); }
     return L"Игра занята загрузкой. Мод уберётся, как только она освободится.";
 }
+static std::wstring PrepareDll() {   // local override if present, otherwise unpack the embedded DLL into %AppData%
+    wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH);
+    std::wstring local(p, wcsrchr(p, L'\\') + 1); local += APP_DLL;
+    if (GetFileAttributesW(local.c_str()) != INVALID_FILE_ATTRIBUTES) return local;
+    HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(RES_DLL), RT_RCDATA);
+    HGLOBAL g = r ? LoadResource(nullptr, r) : nullptr;
+    const unsigned char* bytes = g ? (const unsigned char*)LockResource(g) : nullptr;
+    DWORD size = r ? SizeofResource(nullptr, r) : 0;
+    if (!bytes || !size) return L"";
+    wchar_t base[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", base, MAX_PATH);
+    if (!n || n > MAX_PATH - 80) return L"";
+    std::wstring dir = std::wstring(base) + L"\\MultiVisuals"; CreateDirectoryW(dir.c_str(), nullptr);
+    dir += L"\\" APP_FOLDER; CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring dst = dir + L"\\" APP_DLL;
+    WIN32_FILE_ATTRIBUTE_DATA attr{};
+    if (GetFileAttributesExW(dst.c_str(), GetFileExInfoStandard, &attr) && !attr.nFileSizeHigh && attr.nFileSizeLow == size) {
+        if (FILE* f = _wfopen(dst.c_str(), L"rb")) {
+            unsigned char buf[65536]; DWORD off = 0; bool same = true;
+            while (off < size) {
+                size_t want = (std::min)((size_t)(size - off), sizeof buf);
+                if (fread(buf, 1, want, f) != want || memcmp(buf, bytes + off, want) != 0) { same = false; break; }
+                off += (DWORD)want;
+            }
+            fclose(f);
+            if (same) return dst;
+        }
+    }
+    std::wstring part = dst + L".part";
+    FILE* f = _wfopen(part.c_str(), L"wb");
+    if (!f) return L"";
+    size_t wrote = fwrite(bytes, 1, size, f);
+    fclose(f);
+    if (wrote != size || !MoveFileExW(part.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) { DeleteFileW(part.c_str()); return L""; }
+    return dst;
+}
 static std::wstring Connect() {
     Game g = FindGame(); if (!g.wnd) return L"Игра не запущена.";
     if (Exists(L"Unload", g.pid)) {   // an older version makes room first
@@ -55,9 +90,9 @@ static std::wstring Connect() {
         std::wstring e = Clean(); if (!e.empty()) return e;
         Sleep(300);
     }
-    wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH);
-    std::wstring dll(p, wcsrchr(p, L'\\') + 1); dll += APP_DLL;
-    HMODULE m = LoadLibraryW(dll.c_str()); if (!m) return L"Рядом с программой нет " APP_DLL L".";
+    std::wstring dll = PrepareDll();
+    if (dll.empty()) return L"Не удалось подготовить " APP_DLL L".";
+    HMODULE m = LoadLibraryW(dll.c_str()); if (!m) return L"Не удалось загрузить " APP_DLL L".";
     HOOKPROC proc = (HOOKPROC)GetProcAddress(m, "AmongVisualHook");
     HHOOK h = proc ? SetWindowsHookExW(WH_GETMESSAGE, proc, m, g.tid) : nullptr;
     DWORD err = GetLastError(); bool ok = false;

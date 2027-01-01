@@ -31,7 +31,7 @@
 <div align="center">
 
 <a href="https://github.com/MultiVisual/among-visual/releases/latest">
-  <img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D0%B8%D0%B9_%D1%80%D0%B5%D0%BB%D0%B8%D0%B7-AmongVisual.zip_(v1.0)-FF387C?style=for-the-badge&logo=github&logoColor=white" alt="Скачать последний релиз" />
+  <img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C_%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D0%B8%D0%B9_%D1%80%D0%B5%D0%BB%D0%B8%D0%B7-AmongVisual.exe_(v1.1)-FF387C?style=for-the-badge&logo=github&logoColor=white" alt="Скачать последний релиз" />
 </a>
 
 </div>
@@ -40,7 +40,7 @@
 
 | Файл | Платформа | Требования |
 | :--- | :--- | :--- |
-| **`AmongVisual.zip`** (`AmongVisual.exe` + `AmongVisual.dll`) | Windows 10 / 11 (x64) | Among Us (Steam, Unity 2022.3.44f1, Direct3D 11, IL2CPP) |
+| **`AmongVisual.exe`** (один файл, без архива) | Windows 10 / 11 (x64) | Among Us (Steam, Unity 2022.3.44f1, Direct3D 11, IL2CPP) |
 
 > [!NOTE]
 > **Исключительно косметика и честная игра.** Никакого раскрытия ролей/импостеров, волхаков, ESP сквозь стены, показа призраков, спидхака или изменения кулдаунов. **Файлы игры не изменяются** — при закрытии лаунчера или кнопке **Вычистить** всё чисто откатывается.
@@ -92,7 +92,7 @@
 <a id="quick-start"></a>
 ## 🚀 Быстрый старт
 
-1. Скачайте **`AmongVisual.zip`** со страницы [Releases](https://github.com/MultiVisual/among-visual/releases/latest) и распакуйте **`AmongVisual.exe`** и **`AmongVisual.dll`** в одну папку.
+1. Скачайте **`AmongVisual.exe`** со страницы [Releases](https://github.com/MultiVisual/among-visual/releases/latest) (один автономный файл, распаковывать ничего не нужно).
 2. Запустите **Among Us** через Steam.
 3. Откройте **`AmongVisual.exe`** и нажмите **Подключить к игре**.
 4. Нажмите **правый Shift** в игре, чтобы открыть меню Liquid Glass.

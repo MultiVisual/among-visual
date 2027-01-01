@@ -37,18 +37,19 @@ set N=ws2_32.lib secur32.lib crypt32.lib bcrypt.lib
 for %%D in (dll exe test ltest) do if not exist out\%%D mkdir out\%%D
 
 rc /nologo /i src /DMENU /fo out\menu.res src\assets.rc >nul || exit /b 1
-rc /nologo /i src /fo out\launcher.res src\assets.rc >nul || exit /b 1
 
 set SHARED=src\look.cpp src\net_crypto.cpp
 set MODULE=src\menu.cpp src\overlay.cpp src\cosmetics.cpp src\skin.cpp src\texture.cpp src\world.cpp src\configs.cpp src\codes.cpp src\engine.cpp src\others.cpp %SHARED%
 
 cl %F% /LD /Foout\dll\ src\main.cpp %MODULE% /Feout\AmongVisual.dll out\menu.res /link %L% bcrypt.lib || exit /b 1
+rc /nologo /i src /i . /DEMBED_DLL /fo out\launcher.res src\assets.rc >nul || exit /b 1
 cl %F% /Foout\exe\ src\launcher.cpp src\net_host.cpp %SHARED% /Feout\AmongVisual.exe out\launcher.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
-echo [OK] out\AmongVisual.exe + out\AmongVisual.dll
+echo [OK] out\AmongVisual.exe (standalone) + out\AmongVisual.dll
 
 if not "%1"=="test" exit /b 0
+rc /nologo /i src /fo out\ltest.res src\assets.rc >nul || exit /b 1
 cl %F% /DMENU_TEST /Foout\test\ src\test.cpp src\net_host.cpp %MODULE% /Feout\test.exe out\menu.res /link %L% %N% || exit /b 1
-cl %F% /DLAUNCHER_TEST /Foout\ltest\ src\launcher.cpp src\net_host.cpp %SHARED% /Feout\launcher_test.exe out\launcher.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
+cl %F% /DLAUNCHER_TEST /Foout\ltest\ src\launcher.cpp src\net_host.cpp %SHARED% /Feout\launcher_test.exe out\ltest.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
 
 rem The game folder can be given as the second argument.
 set GAME=%~2

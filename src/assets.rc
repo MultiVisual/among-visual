@@ -12,3 +12,6 @@ RES_ICONS 10   "assets\\icons.ttf"
 116       10   "models\\nagant_sheet.png"
 117       10   "models\\brood_sheet.png"
 #endif
+#ifdef EMBED_DLL
+RES_DLL   10   "out\\AmongVisual.dll"
+#endif
