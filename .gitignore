@@ -1,18 +1,29 @@
+# Build output and test pictures
 out/
 tmp_shots/
+*.exe
+*.dll
 *.obj
 *.lib
 *.exp
 *.pdb
 *.res
 
+# Logs, settings, archives
+*.log
+*.ini
+*.zip
+*.rar
+
+# Editors and caches
+.vs/
+.claude/
+__pycache__/
 *.blend1
 
-# Local only
-assets/
-figurine_opara/
-PROMPT_FOR_CLAUDE.md
-__pycache__/
-blender/pudge.stl.blend
-blender/sf.blend
-blender/sf4.stl
+# Local only: heavy or original models, private notes
+/blender/pudge.stl.blend
+/blender/sf.blend
+/blender/sf4.stl
+/figurine_opara/
+/PROMPT_FOR_CLAUDE.md
