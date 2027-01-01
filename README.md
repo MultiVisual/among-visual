@@ -160,6 +160,8 @@ out\test.exe live
 
 The menu is a separate layered window, so its text stays crisp at any resolution. Cosmetics and HUD are drawn inside the game's **Direct3D 11** frame. The launcher owns the network and talks to the module through shared memory (`Local\AmongVisual_net1_<pid>`), so no sockets are opened inside the game.
 
+The code is in `src/`:
+
 | Files | Role |
 | :--- | :--- |
 | `launcher.cpp`, `net_host.cpp`, `net_crypto.cpp` | Launcher window, connect / disconnect, TLS + MQTT, encryption |
@@ -171,7 +173,10 @@ The menu is a separate layered window, so its text stays crisp at any resolution
 | `cosmetics.cpp`, `solid.h`, `texture.cpp`, `paint.h` | 3D models and materials: accessories, trails, pets, salutes |
 | `overlay.cpp`, `overlay.hlsl`, `filter.hlsl` | Present hook, weather, HUD, color grading |
 | `menu.cpp`, `preview.h`, `canvas.h`, `widgets.h`, `theme.h`, `measure.h` | Menu and the MultiVisual design system |
+| `skin.cpp` | Pudge and SF skins: picks the animation and the frame |
 | `test.cpp` | Tests and screenshots |
+
+Other folders: `models/` holds the skin sprite sheets, `blender/` the light models and the script that renders them, `shared/` the palettes and the icon map, `docs/` the screenshots and design notes.
 
 If a game update removes a symbol, it is written to `AmongVisual.log` and only the feature that needs it turns off.
 

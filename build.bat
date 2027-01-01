@@ -26,29 +26,29 @@ if not defined VC (
 call "%VC%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>nul
 if not exist out mkdir out
 
-fxc /nologo /O3 /T vs_4_0 /E vs /Vn g_vs /Fh out\overlay_vs.h overlay.hlsl >nul || exit /b 1
-fxc /nologo /O3 /T ps_4_0 /E ps /Vn g_ps /Fh out\overlay_ps.h overlay.hlsl >nul || exit /b 1
-fxc /nologo /O3 /T vs_4_0 /E vs /Vn g_fvs /Fh out\filter_vs.h filter.hlsl >nul || exit /b 1
-fxc /nologo /O3 /T ps_4_0 /E ps /Vn g_fps /Fh out\filter_ps.h filter.hlsl >nul || exit /b 1
+fxc /nologo /O3 /T vs_4_0 /E vs /Vn g_vs /Fh out\overlay_vs.h src\overlay.hlsl >nul || exit /b 1
+fxc /nologo /O3 /T ps_4_0 /E ps /Vn g_ps /Fh out\overlay_ps.h src\overlay.hlsl >nul || exit /b 1
+fxc /nologo /O3 /T vs_4_0 /E vs /Vn g_fvs /Fh out\filter_vs.h src\filter.hlsl >nul || exit /b 1
+fxc /nologo /O3 /T ps_4_0 /E ps /Vn g_fps /Fh out\filter_ps.h src\filter.hlsl >nul || exit /b 1
 
-set F=/nologo /utf-8 /O2 /MT /MP /std:c++17 /EHa /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS
+set F=/nologo /utf-8 /O2 /MT /MP /std:c++17 /EHa /W3 /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /I.
 set L=user32.lib gdi32.lib gdiplus.lib dwmapi.lib ole32.lib shell32.lib advapi32.lib
 set N=ws2_32.lib secur32.lib crypt32.lib bcrypt.lib
 for %%D in (dll exe test ltest) do if not exist out\%%D mkdir out\%%D
 
-rc /nologo /DMENU /fo out\menu.res assets.rc >nul || exit /b 1
-rc /nologo /fo out\launcher.res assets.rc >nul || exit /b 1
+rc /nologo /i src /DMENU /fo out\menu.res src\assets.rc >nul || exit /b 1
+rc /nologo /i src /fo out\launcher.res src\assets.rc >nul || exit /b 1
 
-set SHARED=look.cpp net_crypto.cpp
-set MODULE=menu.cpp overlay.cpp cosmetics.cpp skin.cpp texture.cpp world.cpp configs.cpp codes.cpp engine.cpp others.cpp %SHARED%
+set SHARED=src\look.cpp src\net_crypto.cpp
+set MODULE=src\menu.cpp src\overlay.cpp src\cosmetics.cpp src\skin.cpp src\texture.cpp src\world.cpp src\configs.cpp src\codes.cpp src\engine.cpp src\others.cpp %SHARED%
 
-cl %F% /LD /Foout\dll\ main.cpp %MODULE% /Feout\AmongVisual.dll out\menu.res /link %L% bcrypt.lib || exit /b 1
-cl %F% /Foout\exe\ launcher.cpp net_host.cpp %SHARED% /Feout\AmongVisual.exe out\launcher.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
+cl %F% /LD /Foout\dll\ src\main.cpp %MODULE% /Feout\AmongVisual.dll out\menu.res /link %L% bcrypt.lib || exit /b 1
+cl %F% /Foout\exe\ src\launcher.cpp src\net_host.cpp %SHARED% /Feout\AmongVisual.exe out\launcher.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
 echo [OK] out\AmongVisual.exe + out\AmongVisual.dll
 
 if not "%1"=="test" exit /b 0
-cl %F% /DMENU_TEST /Foout\test\ test.cpp net_host.cpp %MODULE% /Feout\test.exe out\menu.res /link %L% %N% || exit /b 1
-cl %F% /DLAUNCHER_TEST /Foout\ltest\ launcher.cpp net_host.cpp %SHARED% /Feout\launcher_test.exe out\launcher.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
+cl %F% /DMENU_TEST /Foout\test\ src\test.cpp src\net_host.cpp %MODULE% /Feout\test.exe out\menu.res /link %L% %N% || exit /b 1
+cl %F% /DLAUNCHER_TEST /Foout\ltest\ src\launcher.cpp src\net_host.cpp %SHARED% /Feout\launcher_test.exe out\launcher.res /link /SUBSYSTEM:WINDOWS %L% %N% || exit /b 1
 
 rem The game folder can be given as the second argument.
 set GAME=%~2
