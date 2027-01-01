@@ -16,4 +16,4 @@ This is a client-side cosmetic, HUD and graphics-optimization base for games wit
 - Shaders: `shaders\build.ps1`. Modules: `modules\csharp\build.ps1`
 - Inspect the generated PNGs; a passing build does not prove the UI looks right.
 
-`assets/`, where present, is a local read-only reference archive. Do not modify or commit it.
+`assets/` holds the program icon, the logo and the icon font. The build embeds them, so they are committed. Do not redraw or replace them unless asked.

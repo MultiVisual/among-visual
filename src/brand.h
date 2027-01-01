@@ -15,3 +15,6 @@
 #define APP_GAME_EXE       L"Among Us.exe"
 #define APP_EVENT          L"Local\\AmongVisual.%s.%lu"   // what, process id
 #define APP_MARK           L"v10"                         // every version leaves its own mark
+#define APP_URL_DISCORD    L"https://discord.com/invite/PhByFpv6pc"
+#define APP_URL_PROFILE    L"https://github.com/MultiVisual"
+#define APP_URL_REPO       L"https://github.com/MultiVisual/among-visual"

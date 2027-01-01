@@ -7,6 +7,7 @@ First version.
 ### Added
 
 - Launcher with connect, disconnect and clean-up. No game files are changed.
+- Discord and GitHub buttons in the launcher. The very first successful connection also opens both pages in the browser, once.
 - Cosmetics: hats, halo, wings, cape, ribbons, footprints, aura, visor shimmer, floor ring and mini-pets, each with its own colors.
 - Tag, preset statuses and salutes.
 - Atmosphere: snow, stars, petals, sparks, winter decor, five vibes and color sliders.

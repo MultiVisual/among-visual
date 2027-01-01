@@ -13,6 +13,7 @@ namespace Gdiplus { using std::min; using std::max; }
 #include "assets.h"
 #include "measure.h"
 #include "net_host.h"
+#include "brand_icons.h"
 #include <memory>
 #include <stdarg.h>
 
@@ -69,7 +70,7 @@ static std::wstring Connect() {
     return err == ERROR_ACCESS_DENIED ? L"Игра запущена от администратора. Запусти так же и эту программу." : L"Игра не отвечает. Подожди, пока она загрузится, и попробуй ещё раз.";
 }
 
-static wchar_t g_logPath[MAX_PATH];
+static wchar_t g_logPath[MAX_PATH], g_greeted[MAX_PATH];
 void Log(const char* fmt, ...) {
     static std::mutex m; std::lock_guard<std::mutex> l(m);
     FILE* f = g_logPath[0] ? _wfopen(g_logPath, L"a") : nullptr; if (!f) return;
@@ -84,9 +85,21 @@ static void LogOpen() {
     std::wstring d = std::wstring(base) + L"\\MultiVisuals"; CreateDirectoryW(d.c_str(), nullptr);
     d += L"\\" APP_FOLDER; CreateDirectoryW(d.c_str(), nullptr);
     swprintf_s(g_logPath, L"%s\\%s.log", d.c_str(), APP_FOLDER);
+    swprintf_s(g_greeted, L"%s\\links_opened", d.c_str());
     WIN32_FILE_ATTRIBUTE_DATA a;
     if (GetFileAttributesExW(g_logPath, GetFileExInfoStandard, &a) && a.nFileSizeLow > 512 * 1024)
         MoveFileExW(g_logPath, (std::wstring(g_logPath) + L".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
+// ---- Links: the first successful connection ever opens the community pages, later ones never do ----
+static bool FirstTime(const wchar_t* mark) {
+    if (!mark[0]) return false;
+    HANDLE f = CreateFileW(mark, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(f); return true;
+}
+static void Open(const wchar_t* url) {
+    if ((INT_PTR)ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL) <= 32) Log("link not opened: %ls", url);
 }
 
 // ---- Shared Sunset-Glass Launcher UI ----
@@ -94,12 +107,14 @@ static const int W = 460, H = 424;
 static float K = 1.f;
 static HWND g_wnd;
 static Bitmap* g_logo;
-static bool g_hot, g_pressed, g_focus, g_leaving;
+enum { kNone = -1, kMain, kDiscord, kGitHub, kCount };
+static int g_hot = kNone, g_pressed = kNone, g_focus = kNone;
+static bool g_leaving;
 static ULONGLONG g_shownAt;
 static volatile LONG g_busy;
 static std::wstring g_note;
 static int g_state = -1; // 0 no game, 1 found, 2 connecting, 3 active, 4 other version
-static const RectF kButton(40.f, 334.f, 380.f, 50.f);
+static const RectF kButton(40.f, 334.f, 380.f, 50.f), kLink[] = { RectF(40.f, 284.f, 186.f, 40.f), RectF(234.f, 284.f, 186.f, 40.f) };
 static const Color cSun(255, 255, 176, 58), cDusk(255, 255, 56, 124), cMuted(255, 196, 198, 205);
 
 static void Round(GraphicsPath& p, float x, float y, float w, float h, float r) {
@@ -174,7 +189,7 @@ static void Lines(Graphics& g, const std::wstring& t, float size, Color c, float
 }
 
 static void Button(Graphics& g, const wchar_t* text, bool on, bool bright) {
-    float in = g_pressed && on ? 2.f : 0.f;
+    float in = g_pressed == kMain && on ? 2.f : 0.f;
     float x = kButton.X + in, y = kButton.Y + in, w = kButton.Width - in * 2.f, h = kButton.Height - in * 2.f, r = h / 2.f;
     {
         GraphicsPath p; Round(p, x + 0.5f, y + 0.5f, w - 1.f, h - 1.f, r);
@@ -186,16 +201,43 @@ static void Button(Graphics& g, const wchar_t* text, bool on, bool bright) {
     if (on) {
         GraphicsPath p; Round(p, x + r * 0.42f, y + 2, w - r * 0.84f, h * 0.46f, h * 0.23f);
         LinearGradientBrush f(RectF(x, y - 1, w, h * 0.5f + 4),
-            Color(g_hot ? 120 : 76, 255, 255, 255), Color(6, 255, 255, 255), LinearGradientModeVertical);
+            Color(g_hot == kMain ? 120 : 76, 255, 255, 255), Color(6, 255, 255, 255), LinearGradientModeVertical);
         g.FillPath(&f, &p);
     }
     Rim(g, x, y, w, h, r, on ? 220 : 90);
-    if (g_focus && on) {
+    if (g_focus == kMain && on) {
         GraphicsPath p; Round(p, x + 5, y + 5, w - 10, h - 10, r);
         Pen n(Color(255, 255, 255, 255)); g.DrawPath(&n, &p);
     }
     Write(g, text, 19, !on ? Color(255, 150, 152, 160) : bright ? Color(255, 38, 18, 14) : Color(255, 250, 248, 244),
         x + w / 2.f, y + h / 2.f, true);
+}
+
+static void Link(Graphics& g, int id, const char* mark, const wchar_t* text, Color tint) {
+    const RectF& q = kLink[id - kDiscord];
+    float in = g_pressed == id ? 1.5f : 0.f, x = q.X + in, y = q.Y + in, w = q.Width - in * 2.f, h = q.Height - in * 2.f, r = h / 2.f;
+    bool hot = g_hot == id;
+    {
+        GraphicsPath p; Round(p, x + 0.5f, y + 0.5f, w - 1.f, h - 1.f, r);
+        LinearGradientBrush f(RectF(x, y - 1, w, h + 2), Color(hot ? 235 : 165, tint.GetR(), tint.GetG(), tint.GetB()),
+            Color(hot ? 190 : 110, tint.GetR(), tint.GetG(), tint.GetB()), LinearGradientModeVertical);
+        g.FillPath(&f, &p);
+    }
+    Rim(g, x, y, w, h, r, hot ? 230 : 130);
+    if (g_focus == id) {
+        GraphicsPath p; Round(p, x + 4, y + 4, w - 8, h - 8, r);
+        Pen n(Color(255, 255, 255, 255)); g.DrawPath(&n, &p);
+    }
+    const float icon = 20.f, gap = 9.f, size = 16.f;   // the mark and the word are centred as one block
+    float left = x + (w - icon - gap - Wide(g, text, size)) / 2.f, cy = y + h / 2.f;
+    GraphicsPath p; AddMark(p, mark);
+    RectF b; { GraphicsPath* flat = p.Clone(); flat->Flatten(); flat->GetBounds(&b); delete flat; }
+    float k = icon / (std::max)(b.Width, b.Height);
+    Matrix m; m.Translate(left + icon / 2.f, cy); m.Scale(k, k); m.Translate(-b.X - b.Width / 2.f, -b.Y - b.Height / 2.f);
+    p.Transform(&m);
+    SolidBrush white(Color(255, 250, 248, 244));
+    g.SetPixelOffsetMode(PixelOffsetModeHalf); g.FillPath(&white, &p); g.SetPixelOffsetMode(PixelOffsetModeDefault);
+    Write(g, text, size, Color(255, 250, 248, 244), left + icon + gap, cy);
 }
 
 static bool Enabled() { return !g_busy && g_state > 0 && g_state != 2; }
@@ -249,6 +291,8 @@ static void Paint(HDC dc) {
     Write(g, title[s], 19, Color(255, 250, 248, 244), 62.f, 186.f);
     Lines(g, g_note.empty() ? hint[s] : g_note, 15,
         g_note.empty() ? cMuted : Color(255, 255, 150, 138), 40.f, 220.f, 380.f, 20.f);
+    Link(g, kDiscord, kDiscordMark, L"Discord", Color(255, 88, 101, 242));
+    Link(g, kGitHub, kGitHubMark, L"GitHub", Color(255, 62, 66, 78));
     Button(g, g_busy ? (g_leaving ? L"Отключаю…" : L"Подключаю…")
         : s == 3 ? L"Отключить от игры" : s == 4 ? L"Подключить эту версию" : L"Подключить к игре",
         Enabled(), s != 3);
@@ -279,7 +323,16 @@ static void Go() {
     InvalidateRect(g_wnd, nullptr, FALSE);
 }
 
-static bool On(LPARAM l) { return Enabled() && kButton.Contains(GET_X_LPARAM(l) / K, GET_Y_LPARAM(l) / K); }
+static int At(LPARAM l) {
+    float x = GET_X_LPARAM(l) / K, y = GET_Y_LPARAM(l) / K;
+    for (int i = 0; i < 2; i++) if (kLink[i].Contains(x, y)) return kDiscord + i;
+    return Enabled() && kButton.Contains(x, y) ? kMain : kNone;
+}
+static void Press(int id) {
+    if (id == kMain) Go();
+    else if (id == kDiscord) Open(APP_URL_DISCORD);
+    else if (id == kGitHub) { Open(APP_URL_PROFILE); Open(APP_URL_REPO); }   // the last tab stays in front
+}
 
 static LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
@@ -299,24 +352,25 @@ static LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TIMER: Refresh(); return 0;
     case WM_APP: {
         auto r = (std::wstring*)l; g_note = *r; delete r;
+        if (!g_leaving && g_note.empty() && FirstTime(g_greeted)) { Open(APP_URL_PROFILE); Open(APP_URL_DISCORD); }
         InterlockedExchange(&g_busy, 0); g_state = -1; Refresh(); return 0;
     }
     case WM_SETCURSOR:
-        if (LOWORD(l) == HTCLIENT) { SetCursor(LoadCursor(nullptr, g_hot ? IDC_HAND : IDC_ARROW)); return TRUE; }
+        if (LOWORD(l) == HTCLIENT) { SetCursor(LoadCursor(nullptr, g_hot != kNone ? IDC_HAND : IDC_ARROW)); return TRUE; }
         break;
     case WM_MOUSEMOVE: {
-        bool n = On(l);
+        int n = At(l);
         if (n != g_hot) { g_hot = n; InvalidateRect(h, nullptr, FALSE); }
         TRACKMOUSEEVENT t{ sizeof t, TME_LEAVE, h }; TrackMouseEvent(&t);
         return 0;
     }
-    case WM_MOUSELEAVE: g_hot = g_pressed = false; InvalidateRect(h, nullptr, FALSE); return 0;
-    case WM_LBUTTONDOWN: g_focus = false; g_pressed = GetTickCount64() - g_shownAt > 500 && On(l); InvalidateRect(h, nullptr, FALSE); return 0;
-    case WM_LBUTTONUP: { bool go = g_pressed && On(l); g_pressed = false; InvalidateRect(h, nullptr, FALSE); if (go) Go(); return 0; }
+    case WM_MOUSELEAVE: g_hot = g_pressed = kNone; InvalidateRect(h, nullptr, FALSE); return 0;
+    case WM_LBUTTONDOWN: g_focus = kNone; g_pressed = GetTickCount64() - g_shownAt > 500 ? At(l) : kNone; InvalidateRect(h, nullptr, FALSE); return 0;
+    case WM_LBUTTONUP: { int id = g_pressed == At(l) ? g_pressed : kNone; g_pressed = kNone; InvalidateRect(h, nullptr, FALSE); Press(id); return 0; }
     case WM_KEYDOWN:
         if (w == VK_ESCAPE) PostMessageW(h, WM_CLOSE, 0, 0);
-        else if (w == VK_TAB) { g_focus = true; InvalidateRect(h, nullptr, FALSE); }
-        else if ((w == VK_RETURN || w == VK_SPACE) && g_focus) Go();
+        else if (w == VK_TAB) { g_focus = g_focus == kNone ? kMain : (g_focus + (GetKeyState(VK_SHIFT) < 0 ? kCount - 1 : 1)) % kCount; InvalidateRect(h, nullptr, FALSE); }
+        else if ((w == VK_RETURN || w == VK_SPACE) && g_focus != kNone && !(l & (1 << 30))) Press(g_focus);
         return 0;
     case WM_CLOSE:   // the mod leaves together with its window
         ShowWindow(h, SW_HIDE); KillTimer(h, 1);
@@ -359,12 +413,20 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     ULONG_PTR tok; GdiplusStartupInput in; GdiplusStartup(&tok, &in, nullptr);
     LoadLogo(inst);
     K = GetDpiForSystem() / 96.f;
+#ifdef LAUNCHER_TEST
+    if (__argc > 3) K = (float)_wtof(__wargv[3]);   // the same pictures at another scale
+#endif
     int w = (int)(W * K), h = (int)(H * K);
 #ifdef LAUNCHER_TEST
     CLSID png; CLSIDFromString(L"{557CF406-1A04-11D3-9A73-0000F81EF32E}", &png);
     const wchar_t* outDir = __argc > 1 ? __wargv[1] : L".";
-    for (int i = 0; i < 5; i++) {
-        g_state = i; g_hot = (i == 1);
+    if (__argc > 2) {
+        wchar_t mark[MAX_PATH]; swprintf_s(mark, L"%s\\links_opened", __wargv[2]); DeleteFileW(mark);
+        bool first = FirstTime(mark), again = FirstTime(mark); DeleteFileW(mark);
+        if (!first || again) return 1;
+    }
+    for (int i = 0; i < 7; i++) {   // 5 and 6: the mouse over a link
+        g_state = i < 5 ? i : 1; g_hot = i == 1 ? kMain : i > 4 ? kDiscord + i - 5 : kNone;
         Bitmap b(w, h, PixelFormat32bppRGB);
         { Graphics g(&b); HDC d = g.GetHDC(); Paint(d); g.ReleaseHDC(d); }
         wchar_t f[MAX_PATH]; if (i == 1) swprintf_s(f, L"%s\\launcher.png", outDir); else if (__argc > 2) swprintf_s(f, L"%s\\launcher%d.png", __wargv[2], i); else continue;
